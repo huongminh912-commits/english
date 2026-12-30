@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speak Up</title>
+<style>
+:root{--ink:#14213d;--mut:#5c677d;--line:#dce1ea;--bg:#f3f5f9;--pri:#2146d0;--soft:#e8edff;--red:#c62839}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;padding-bottom:84px}
+main{max-width:760px;margin:auto;padding:20px 16px}
+h1{font-size:22px;margin:0}h2{font-size:18px;margin:0 0 8px}p{margin:6px 0}
+.mut{color:var(--mut);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+.topic{font-size:21px;font-weight:650;line-height:1.35;margin:6px 0 12px}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 14px;cursor:pointer;margin:4px 4px 4px 0;text-decoration:none;display:inline-block}
+.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.rec{background:var(--red);border-color:var(--red);color:#fff}
+textarea,input,select{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0;background:#fff;color:var(--ink)}
+textarea{min-height:110px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px}
+nav button{border:0;flex:1;max-width:140px;padding:10px 4px;margin:0;font-size:15px;color:var(--mut)}
+nav button.on{background:var(--soft);color:var(--pri)}
+.up{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:8px}
+.item{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stats b{display:block;font-size:26px}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;max-width:90%;display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Speak Up</h1>
+<p class="mut" id="head"></p>
+
+<section id="s-speak">
+  <div class="card">
+    <span class="mut">Topic hôm nay</span>
+    <div class="topic" id="topic"></div>
+    <button onclick="newTopic()">Đổi topic</button>
+    <button onclick="ownTopic()">Tự nhập topic</button>
+    <div class="up"><b>Cố dùng ít nhất 1 lần:</b> <span id="target"></span></div>
+  </div>
+  <div class="card">
+    <h2>Lần 1: nói 1-2 phút, đừng dừng để sửa</h2>
+    <button class="pri" id="r1" onclick="toggleRec(1)">Bắt đầu nói</button> <span id="c1" class="mut"></span>
+    <textarea id="t1" placeholder="Lời bạn nói hiện ở đây. Không có micro thì gõ cũng được."></textarea>
+    <button onclick="copyFix(1)">Copy để AI sửa</button>
+    <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Mở Claude</a>
+  </div>
+  <div class="card">
+    <h2>Lưu bài học</h2>
+    <p class="mut">Dán cả câu trả lời của AI. App tự lấy các dòng SAVE đưa vào mục Ôn.</p>
+    <textarea id="paste"></textarea>
+    <button class="pri" onclick="importCards('paste')">Lưu vào mục Ôn</button>
+  </div>
+  <div class="card">
+    <h2>Lần 2: nói lại, không nhìn bản sửa</h2>
+    <button class="pri" id="r2" onclick="toggleRec(2)">Bắt đầu nói</button> <span id="c2" class="mut"></span>
+    <textarea id="t2"></textarea>
+    <button onclick="copyFix(2)">Copy để AI so sánh 2 lần</button>
+  </div>
+  <div class="card">
+    <h2>Hội thoại 10 phút</h2>
+    <p class="mut">Dán prompt này vào Claude hoặc AI khác, rồi nói chuyện bằng giọng nói nếu có.</p>
+    <button onclick="copyTalk()">Copy prompt hội thoại</button>
+  </div>
+  <button class="pri" onclick="finish()">Xong buổi hôm nay</button>
+</section>
+
+<section id="s-read" hidden>
+  <div class="card">
+    <h2>Đọc 1 bài ngắn</h2>
+    <a class="btn" href="https://www.bbc.co.uk/learningenglish" target="_blank" rel="noopener">BBC Learning English</a>
+    <a class="btn" href="https://www.newsinlevels.com" target="_blank" rel="noopener">News in Levels</a>
+    <a class="btn" href="https://e.vnexpress.net" target="_blank" rel="noopener">VnExpress English</a>
+    <a class="btn" href="https://techcrunch.com" target="_blank" rel="noopener">TechCrunch</a>
+    <a class="btn" href="https://hbr.org" target="_blank" rel="noopener">HBR</a>
+  </div>
+  <div class="card">
+    <h2>Lấy cụm từ từ bài đọc</h2>
+    <textarea id="article" placeholder="Dán bài hoặc đoạn bạn vừa đọc"></textarea>
+    <button class="pri" onclick="copyRead()">Copy để AI chọn cụm từ</button>
+    <textarea id="paste2" placeholder="Dán câu trả lời của AI vào đây"></textarea>
+    <button onclick="importCards('paste2')">Lưu vào mục Ôn</button>
+  </div>
+  <div class="card">
+    <h2>Tự thêm</h2>
+    <input id="a1" placeholder="Cụm tiếng Anh">
+    <input id="a2" placeholder="Nghĩa tiếng Việt">
+    <input id="a3" placeholder="Câu ví dụ của chính bạn">
+    <button onclick="addOne()">Thêm</button>
+  </div>
+</section>
+
+<section id="s-review" hidden>
+  <div class="card" id="rev"></div>
+  <div class="card"><h2>Tất cả đã lưu</h2><div id="list"></div></div>
+</section>
+
+<section id="s-grammar" hidden>
+  <p class="mut">Mỗi tuần 1 cấu trúc. Đặt 3 câu nói thật về đời mình hoặc công việc.</p>
+  <div id="gram"></div>
+</section>
+
+<section id="s-prog" hidden>
+  <div class="card stats" id="stats"></div>
+  <div class="card"><h2>Lộ trình</h2><div id="road"></div></div>
+  <div class="card">
+    <h2>Cài đặt</h2>
+    <label>Ngày bắt đầu <input type="date" id="start" onchange="setStart(this.value)"></label>
+    <label>Thời lượng mỗi ngày
+      <select id="mins" onchange="S.mins=+this.value;save()">
+        <option value="30">30 phút</option><option value="60">60 phút</option>
+      </select></label>
+    <button onclick="backup()">Tải bản sao lưu</button>
+    <label class="btn">Khôi phục<input type="file" accept=".json" hidden onchange="restore(this)"></label>
+  </div>
+</section>
+</main>
+
+<nav id="nav"></nav>
+<div id="toast" role="status"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WEEKS=21, INT=[1,3,7,14,30,60], KEY='speakup1';
+
+const PHASES=[
+ {to:4,name:'Nói trôi về bản thân và đời thường',band:'5.5',topics:[
+  'Describe your typical workday and one thing you would change.',
+  'Talk about a decision that changed your life.',
+  'What did you do last weekend, and was it worth it?',
+  'Describe a person who has influenced how you work.',
+  'Tell me about a trip that did not go as planned.',
+  'What habit have you been trying to build recently?',
+  'Talk about something you bought and later regretted.',
+  'How has your city changed in the last five years?']},
+ {to:9,name:'Nêu quan điểm và nói về công việc',band:'6.0',topics:[
+  'Is remote work good for young professionals?',
+  'Will AI replace salespeople? Why or why not?',
+  'Describe a problem at work and how you solved it.',
+  'Would you rather work for a startup or a big company?',
+  'What makes a customer trust a company?',
+  'Explain your current or last job to someone outside the industry.',
+  'Talk about a time you disagreed with a colleague.',
+  'Which brand do you admire, and what do they do well?']},
+ {to:14,name:'Tình huống Business Development',band:'6.0-6.5',topics:[
+  'Pitch your product or company in 60 seconds.',
+  'A client says: "Your price is too high." Respond.',
+  'Open a discovery call and ask about the client\'s needs.',
+  'A prospect says: "We already have a supplier." Respond.',
+  'Follow up with a lead who has been silent for two weeks.',
+  'Propose a partnership and explain what both sides gain.',
+  'Negotiate a longer contract in return for a discount.',
+  'Explain a delay to an unhappy client and offer a solution.']},
+ {to:18,name:'Phỏng vấn BD',band:'6.5',topics:[
+  'Tell me about yourself. (90 seconds)',
+  'Why Business Development, and why this company?',
+  'Tell me about a time you missed a target.',
+  'How would you find your first 20 leads in a new market?',
+  'Describe a deal or project you are proud of.',
+  'How do you handle rejection?',
+  'How do you prioritise leads when time is limited?',
+  'Tell me about a difficult client or stakeholder.']},
+ {to:21,name:'Phỏng vấn thử và chuẩn bị apply',band:'6.5+',topics:[
+  'Mock interview: walk me through your CV.',
+  'Present a 90-day plan for a new BD role.',
+  'Sell me a product you use every day.',
+  'What are your salary expectations, and why?',
+  'What questions do you have for us?',
+  'Summarise a recent business story and give your opinion.']}
+];
+
+// [tên, cách dùng, câu cơ bản, câu nâng cấp]
+const G=[
+ ['Past simple và present perfect','Kể chuyện đã xong, rồi nối tới hiện tại','I work in sales 2 years.',"I've worked in sales for two years. I started in 2024."],
+ ['Used to / be used to','Thói quen cũ và điều đã quen','Before I was shy.',"I used to be shy, but now I'm used to talking to strangers."],
+ ['Present perfect continuous','Việc vẫn đang kéo dài','I learn English since January.',"I've been working on my English since January."],
+ ['Which nối cả câu','Thêm nhận xét tự nhiên','The client said yes. It surprised me.','The client said yes, which really surprised me.'],
+ ['End up + V-ing','Kết quả ngoài dự tính','Finally we changed the plan.','We ended up changing the plan.'],
+ ['Conditional loại 2','Tình huống giả định','If I have more time, I will travel.',"If I had more time, I'd travel more."],
+ ['Nói giảm','Ý kiến bớt cứng','This is wrong.',"I'm not sure that's quite right. It might be worth checking."],
+ ['What-cleft','Nhấn vào ý chính','I like the team.','What I like most is the team.'],
+ ['Although / despite','Đối lập mượt hơn "but"','It was expensive but they bought it.','Despite the price, they went ahead with it.'],
+ ['Câu hỏi gián tiếp','Hỏi khách lịch sự','What is your budget?','Could you give me an idea of what your budget looks like?'],
+ ['As long as / provided that','Đặt điều kiện khi đàm phán','You sign 1 year, I give discount.','We can offer a discount as long as you commit to a year.'],
+ ['Would you be open to...','Đề nghị nhẹ nhàng','Do you want a meeting?','Would you be open to a quick call next week?'],
+ ['So that / in order to','Nói lợi ích','We do this. You save time.','We automate the reports so that your team can focus on selling.'],
+ ['The more..., the more...','Quan hệ tỉ lệ','If we know more, we help better.','The more we know about your goals, the better we can help.'],
+ ['Kể theo STAR','Trộn các thì quá khứ','I have a target and I do it.','We were falling behind, so I called every old lead and closed three deals.'],
+ ['Conditional loại 3','Bài học từ quá khứ','I should ask earlier.',"If I'd asked earlier, we would've saved the deal."],
+ ['Past perfect','Việc xảy ra trước một việc khác','They left when I called.','By the time I called, they had already signed with someone else.'],
+ ['By + V-ing','Nói cách đạt kết quả','I did marketing and sales went up.','I increased sales by focusing on repeat customers.'],
+ ['Not only... but also','Nhấn 2 điểm mạnh','I find clients and I keep them.','I not only bring in clients but also keep them.'],
+ ['Future continuous','Nói kế hoạch tự nhiên','In month one I will learn.',"In my first month, I'll be talking to as many customers as I can."],
+ ["It's not that..., it's just that...",'Làm rõ ý khéo léo',"I like my job but I want to grow.","It's not that I don't like my job. It's just that I'm ready for more."]
+];
+
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const day=(n=0)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return iso(d)};
+const blank=()=>({start:'2027-01-04',mins:30,log:{},cards:[],topic:'',t1:'',t2:''});
+let S=blank();
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Trình duyệt không cho lưu. Hãy tải bản sao lưu.')}}
+function toast(m){$('toast').textContent=m;$('toast').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',3200)}
+const week=()=>Math.min(WEEKS,Math.max(1,Math.floor((Date.parse(day())-Date.parse(S.start))/6048e5)+1));
+const phase=()=>PHASES.find(p=>week()<=p.to);
+const gram=()=>G[week()-1];
+const today=()=>S.log[day()]||(S.log[day()]={sec:0,min:0,done:false});
+
+const TABS=[['speak','Nói'],['read','Đọc'],['review','Ôn'],['grammar','Grammar'],['prog','Tiến độ']];
+function go(t){
+ TABS.forEach(([k])=>$('s-'+k).hidden=k!==t);
+ $('nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===t?'on':''}" onclick="go('${k}')">${n}${k==='review'&&due().length?' ('+due().length+')':''}</button>`).join('');
+ if(t==='review')drawReview();
+ if(t==='prog')drawProg();
+ scrollTo(0,0);
+}
+function drawHead(){
+ $('head').textContent=`Tuần ${week()}/${WEEKS}: ${phase().name}. Band mục tiêu: ${phase().band}`;
+ $('topic').textContent=S.topic;
+ $('target').textContent=`${gram()[0]}. Ví dụ: ${gram()[3]}`;
+ $('gram').innerHTML=G.map((g,i)=>`<div class="card"><span class="mut">Tuần ${i+1}${i+1===week()?' (tuần này)':''}</span><h2>${esc(g[0])}</h2><p>${esc(g[1])}</p><p class="mut">Bạn hay nói: ${esc(g[2])}</p><div class="up">${esc(g[3])} <button onclick="say(G[${i}][3])">Nghe</button></div></div>`).join('');
+}
+
+function setTopic(t){
+ if(on||busy)return toast('Dừng ghi âm trước đã.');
+ S.topic=t;S.t1=S.t2='';$('t1').value=$('t2').value='';save();drawHead();
+}
+function newTopic(){
+ const early=week()>4&&Math.random()<.25;
+ const a=(early?PHASES[0]:phase()).topics.filter(t=>t!==S.topic);
+ setTopic(a[Math.floor(Math.random()*a.length)]);
+}
+function ownTopic(){const t=prompt('Bạn muốn nói về gì?');if(t&&t.trim())setTopic(t.trim())}
+
+/* Ghi lời nói */
+let on=0,busy=false,rec=null,t0=0,tick=null;
+function toggleRec(i){
+ if(on){if(on===i)stopRec();else toast('Đang ghi ở phần kia.');return}
+ if(busy)return;
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR)return toast('Trình duyệt này không nhận giọng nói. Hãy dùng Chrome hoặc gõ vào.');
+ const box=$('t'+i);let base=box.value.trim();
+ rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
+ rec.onresult=e=>{let s='';for(const r of e.results)s+=r[0].transcript+' ';box.value=(base+' '+s).replace(/\s+/g,' ').trim();S['t'+i]=box.value};
+ rec.onerror=e=>{if(!['no-speech','aborted'].includes(e.error)){toast(e.error==='not-allowed'?'Hãy cho phép dùng micro.':'Lỗi nhận giọng nói: '+e.error);stopRec()}};
+ rec.onend=()=>{base=box.value.trim();save();if(on===i){try{rec.start()}catch(e){stopRec();busy=false}}else busy=false};
+ try{rec.start()}catch(e){return toast('Không mở được micro.')}
+ on=i;t0=Date.now();$('r'+i).textContent='Dừng';$('r'+i).className='rec';
+ tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('c'+i).textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
+}
+function stopRec(){
+ if(!on)return;const i=on;on=0;busy=true;clearInterval(tick);
+ today().sec+=Math.round((Date.now()-t0)/1000);
+ $('r'+i).textContent='Nói tiếp';$('r'+i).className='pri';
+ try{rec.stop()}catch(e){busy=false}
+ save();
+}
+[1,2].forEach(i=>$('t'+i).addEventListener('input',e=>{S['t'+i]=e.target.value;save()}));
+
+/* Prompt */
+async function copy(t){
+ try{await navigator.clipboard.writeText(t)}
+ catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}
+ toast('Đã copy. Dán vào Claude nhé.');
+}
+const FORMAT=`Finish with 3-6 lines in exactly this format, one per line, for my study app:
+SAVE | English phrase or corrected sentence | Vietnamese meaning (for a mistake, write "Sửa: " + my wrong sentence) | one natural example sentence`;
+function copyFix(n){
+ const a=$('t1').value.trim(),b=$('t2').value.trim();
+ if(!a||(n===2&&!b))return toast('Chưa có nội dung để sửa.');
+ const intro=`You are my English speaking coach. I am Vietnamese, around IELTS band 5, preparing for Business Development jobs in English. Target for now: band ${phase().band}. Explain in Vietnamese; keep examples in English.
+Topic: ${S.topic}
+Grammar I am practising: ${gram()[0]} (e.g. "${gram()[3]}")
+The text comes from speech recognition, so ignore punctuation and likely recognition errors. Do not judge my pronunciation from it.
+
+`;
+ copy(n===1?intro+`What I said:
+"""${a}"""
+
+1. Say in one line whether my message was clear.
+2. Correct only the 3-4 mistakes that matter most: what I said -> better -> short reason.
+3. Rewrite my answer at the target band. Keep my ideas and make it easy to say aloud.
+4. Give 2 expressions a native speaker might use here, with the tone of each.
+5. Show one place where I could use the grammar I am practising.
+6. Ask me one follow-up question.
+${FORMAT}`:intro+`First attempt:
+"""${a}"""
+Second attempt:
+"""${b}"""
+
+Compare them: what improved, which mistakes remain, and the one thing to focus on tomorrow. Be honest and brief.
+${FORMAT}`);
+}
+function copyTalk(){
+ copy(`Have a spoken-style conversation with me in English. Situation: ${S.topic}
+Play the most natural partner: a client, interviewer or friend. My level is about IELTS band 5; speak at band ${phase().band}.
+Say 1-3 sentences per turn and ask one question at a time. Do not correct me during the conversation unless you cannot understand me. Push back realistically.
+When I say "feedback please", stop and give my 4 most important corrections in Vietnamese, plus 2 better expressions.
+${FORMAT}
+Start now with your first line.`);
+}
+function copyRead(){
+ const a=$('article').value.trim();if(!a)return toast('Dán bài đọc trước đã.');
+ copy(`I am Vietnamese, IELTS band 5, preparing for Business Development jobs. From the text below, choose 5 phrases or collocations that I can use when speaking, slightly above my level. Avoid rare words. Explain each one briefly in Vietnamese, then ask me 2 questions about the text to answer aloud.
+${FORMAT}
+
+Text:
+"""${a}"""`);
+}
+
+/* Thẻ ôn */
+function addCard(p,m,e){
+ if(!p||!m||S.cards.some(c=>c.p.toLowerCase()===p.toLowerCase()))return 0;
+ S.cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),p,m,e:e||'',step:0,due:day(1)});return 1;
+}
+function importCards(id){
+ let n=0;
+ $(id).value.split('\n').forEach(l=>{
+  const k=l.search(/SAVE\s*\|/);if(k<0)return;
+  const a=l.slice(k).split('|').map(x=>x.replace(/[*`]/g,'').trim());
+  n+=addCard(a[1],a[2],a[3]);
+ });
+ if(n){$(id).value='';save();toast(`Đã lưu ${n} mục, ngày mai bắt đầu ôn.`)}
+ else toast('Không thấy dòng SAVE mới nào.');
+}
+function addOne(){
+ if(addCard($('a1').value.trim(),$('a2').value.trim(),$('a3').value.trim())){['a1','a2','a3'].forEach(i=>$(i).value='');save();toast('Đã thêm.')}
+ else toast('Cần cụm tiếng Anh và nghĩa, và chưa bị trùng.');
+}
+function due(){return S.cards.filter(c=>c.due<=day())}
+function say(t){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.95;speechSynthesis.speak(u)}
+function sayCard(id){const c=S.cards.find(x=>x.id===id);if(c)say(c.p+'. '+c.e)}
+function drawReview(){
+ const c=due()[0];
+ $('rev').innerHTML=c?`<span class="mut">Còn ${due().length} mục. Nói to bằng tiếng Anh trước khi xem.</span>
+ <div class="topic">${esc(c.m)}</div>
+ <button class="pri" onclick="this.hidden=true;$('ans').hidden=false;sayCard('${esc(c.id)}')">Xem đáp án</button>
+ <div id="ans" hidden><div class="up"><b>${esc(c.p)}</b><p>${esc(c.e)}</p></div>
+ <button onclick="grade('${esc(c.id)}',0)">Chưa nhớ</button><button class="pri" onclick="grade('${esc(c.id)}',1)">Nói được</button>
+ <button onclick="sayCard('${esc(c.id)}')">Nghe lại</button></div>`
+ :'<h2>Hôm nay không còn gì để ôn</h2><p class="mut">Mục mới lưu sẽ xuất hiện từ ngày mai.</p>';
+ $('list').innerHTML=S.cards.slice().reverse().map(c=>`<div class="item"><div><b>${esc(c.p)}</b><br><span class="mut">${esc(c.m)}</span></div><button onclick="del('${esc(c.id)}')">Xóa</button></div>`).join('')||'<p class="mut">Chưa có gì. Hãy nói 1 topic trước.</p>';
+}
+function grade(id,ok){
+ const c=S.cards.find(x=>x.id===id);if(!c)return;
+ if(ok){c.due=day(INT[Math.min(c.step+1,INT.length-1)]);c.step++}else{c.step=0;c.due=day(1)}
+ save();go('review');
+}
+function del(id){if(confirm('Xóa mục này?')){S.cards=S.cards.filter(c=>c.id!==id);save();go('review')}}
+
+/* Tiến độ */
+function finish(){if(on)stopRec();const t=today();t.done=true;t.min=S.mins;save();toast('Xong! Chuỗi hiện tại: '+streak()+' ngày.')}
+function streak(){let n=0,i=S.log[day()]?.done?0:-1;while(S.log[day(i)]?.done){n++;i--}return n}
+function drawProg(){
+ const L=Object.values(S.log);
+ $('stats').innerHTML=[[streak(),'ngày liên tiếp'],[L.filter(x=>x.done).length,'buổi đã xong'],[(L.reduce((a,x)=>a+(x.min||0),0)/60).toFixed(1),'giờ học'],[Math.round(L.reduce((a,x)=>a+(x.sec||0),0)/60),'phút tự nói']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
+ let from=1;
+ $('road').innerHTML=PHASES.map(p=>{const h=`<div class="item"><div>${p===phase()?'<b>':''}Tuần ${from}-${p.to}: ${p.name}${p===phase()?'</b>':''}</div><span class="mut">${p.band}</span></div>`;from=p.to+1;return h}).join('');
+ $('start').value=S.start;$('mins').value=S.mins;
+}
+function setStart(v){if(v){S.start=v;save();drawHead();drawProg()}}
+function backup(){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+ a.download='speakup-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function restore(el){
+ try{
+  const d=JSON.parse(await el.files[0].text());
+  if(!Array.isArray(d.cards)||!d.log)throw 0;
+  if(confirm('Thay toàn bộ dữ liệu hiện tại?')){S=Object.assign(blank(),d);save();location.reload()}
+ }catch(e){toast('File sao lưu không hợp lệ.')}
+ el.value='';
+}
+
+$('t1').value=S.t1;$('t2').value=S.t2;
+if(!S.topic)newTopic();else drawHead();
+go('speak');
+</script>
+</body>
+</html>

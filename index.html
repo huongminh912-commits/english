@@ -383,3 +383,127 @@ go('speak');
 </script>
 </body>
 </html>
+<!-- SPEAK UP: TRACKING -->
+<style>
+:root{--ink:#12302a;--mut:#56706a;--line:#d8e4df;--bg:#eef4f1;--pri:#0b6b54;--soft:#dcf1e9;--sun:#ffc94a}
+h1{color:var(--pri);font-size:24px}
+.card{border:0;border-radius:18px;box-shadow:0 2px 10px rgba(18,48,42,.07)}
+nav{padding:4px}
+nav button{font-size:12px;padding:6px 2px;min-width:0}
+nav i{display:block;font-style:normal;font-size:20px;line-height:1.3}
+.hero{background:#0b4a3b;color:#fff;border-radius:22px;padding:20px;margin:14px 0;display:flex;gap:18px;align-items:center}
+.hero p{margin:4px 0;color:#cfe6de}
+.hero h2{font-size:21px;color:#fff}
+.ring{flex:none;width:104px;height:104px;border-radius:50%;display:grid;place-items:center}
+.ring div{width:80px;height:80px;border-radius:50%;background:#0b4a3b;display:grid;place-items:center;font-size:22px;font-weight:700}
+.go{background:var(--sun);border-color:var(--sun);color:#3a2a00;margin-top:8px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.nums .card{margin:0;padding:14px 8px;text-align:center;font-size:13px;color:var(--mut)}
+.nums b{display:block;font-size:24px;color:var(--ink)}
+.task{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.task input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--pri)}
+.task span{flex:1}.task small{display:block;color:var(--mut)}
+.task.ok span{color:var(--mut);text-decoration:line-through}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:120px;align-items:end;text-align:center;font-size:13px}
+.bars i{display:block;border-radius:6px;background:var(--pri);min-height:4px;margin-bottom:4px}
+.bars .no i{background:var(--line)}
+.bars .now{font-weight:700;color:var(--pri)}
+.map{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-template-columns:repeat(22,1fr);gap:3px}
+.map i{aspect-ratio:1;border-radius:3px;background:#dfe8e4}
+.map .f{background:#f3f7f5}.map .l1{background:#9ed8c3}.map .l2{background:#3fa884}.map .l3{background:#0b6b54}
+.map .td{outline:2px solid #e0a100}
+.bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--sun)}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:12px}
+.badges i{display:block;font-style:normal;font-size:28px}
+.badges .lock{opacity:.4;filter:grayscale(1)}
+.conf button{min-width:46px}
+.conf .on{background:var(--pri);color:#fff}
+</style>
+<script>
+const TASKS={
+ rev:['Ôn cụm từ và lỗi cũ','review',10,5,10],
+ read:['Đọc và lưu cụm từ mới','read',15,5,15],
+ s1:['Nói lần 1 và nhờ AI sửa','speak',20,8,10],
+ save:['Lưu bài học từ AI','speak',10,2,5],
+ s2:['Nói lại lần 2','speak',25,10,10],
+ talk:['Hội thoại 10 phút với AI','speak',20,0,10]
+}; // tên, tab, XP, phút (bản 30), phút (bản 60)
+const taskMin=k=>TASKS[k][S.mins===60?4:3];
+const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
+const monday=s=>addD(s,-((new Date(s+'T12:00:00').getDay()+6)%7));
+const T=()=>{const d=today();d.t=d.t||{};return d};
+const taskList=()=>Object.keys(TASKS).filter(k=>
+ k==='rev'?due().length||T().t.rev:k==='talk'?S.mins===60||T().t.talk:true);
+
+function mark(k,v=true){
+ const d=T(),was=d.done;
+ d.t[k]=v;
+ d.min=Object.keys(TASKS).reduce((a,x)=>a+(d.t[x]?(taskMin(x)||10):0),0);
+ d.done=!!(d.t.s1||d.t.s2||d.t.talk);
+ save();
+ if(!$('s-home').hidden)drawHome();
+ const all=taskList().every(x=>d.t[x]);
+ if(v&&(all||(!was&&d.done)))setTimeout(()=>toast(all?'Trọn vẹn cả buổi! Quá tốt.':'Đã giữ chuỗi: '+streak()+' ngày.'),1500);
+}
+function xpAll(){return Object.values(S.log).reduce((a,d)=>a+(d.t?Object.keys(TASKS).reduce((s,k)=>s+(d.t[k]?TASKS[k][2]:0),0):d.done?30:0),0)}
+function bestStreak(){
+ let b=0,n=0,prev='';
+ Object.keys(S.log).filter(k=>S.log[k].done).sort().forEach(k=>{n=prev&&addD(prev,1)===k?n+1:1;b=Math.max(b,n);prev=k});
+ return b;
+}
+
+const home=document.createElement('section');home.id='s-home';home.hidden=true;
+$('s-speak').before(home);
+
+function drawHome(){
+ const d=T(),list=taskList(),ok=list.filter(k=>d.t[k]).length,pc=Math.round(ok/list.length*100);
+ const next=list.find(k=>!d.t[k]),goal=S.goal||5,xp=xpAll(),lv=Math.floor(xp/300)+1;
+ const left=Math.max(0,Math.round((Date.parse('2027-06-01')-Date.parse(day()))/864e5));
+ const mon=monday(day()),wk=[0,1,2,3,4,5,6].map(i=>addD(mon,i)),wd=wk.filter(x=>S.log[x]?.done).length;
+ const first=Object.keys(S.log).filter(k=>S.log[k].done).sort()[0];
+ const m0=monday(first&&first<S.start?first:day()<S.start?day():S.start);
+ const cells=Array.from({length:154},(_,i)=>{
+  const x=addD(m0,i),l=S.log[x],r=l?.done?(l.min||0)/S.mins:0;
+  const c=x>day()?'f':!l?.done?'':r>=.9?'l3':r>=.5?'l2':'l1';
+  return `<i class="${c}${x===day()?' td':''}" title="${x}: ${l?.min||0} phút"></i>`}).join('');
+ const L=Object.values(S.log),sec=L.reduce((a,x)=>a+(x.sec||0),0),hrs=L.reduce((a,x)=>a+(x.min||0),0)/60,best=bestStreak();
+ const B=[['🎙️','Buổi đầu tiên',best>0],['🔥','3 ngày liền',best>=3],['⚡','7 ngày liền',best>=7],['🏆','30 ngày liền',best>=30],
+  ['📚','Lưu 50 cụm',S.cards.length>=50],['🗣️','Tự nói 60 phút',sec>=3600],['⏱️','Học 10 giờ',hrs>=10],['🚀','Học 75 giờ',hrs>=75]];
+ const notes=Object.keys(S.log).filter(k=>k<day()&&(S.log[k].note||S.log[k].conf)).sort().reverse().slice(0,7);
+ home.innerHTML=`
+ <div class="hero"><div class="ring" style="background:conic-gradient(var(--sun) ${pc}%,#2b6757 0)"><div>${pc}%</div></div>
+  <div><h2>${pc===100?'Xong hết rồi!':ok?'Đang vào guồng':'Bắt đầu 1 việc thôi'}</h2>
+  <p>Còn ${left} ngày đến tháng 6.</p>
+  ${next?`<button class="go" onclick="go('${TASKS[next][1]}')">${TASKS[next][0]}</button>`:'<p>Hẹn bạn ngày mai.</p>'}</div></div>
+ <div class="nums"><div class="card"><b>🔥 ${streak()}</b>ngày liên tiếp</div><div class="card"><b>${wd}/${goal}</b>buổi tuần này</div><div class="card"><b>${xp}</b>XP, cấp ${lv}</div></div>
+ <div class="card"><h2>Việc hôm nay</h2>
+  ${list.map(k=>`<label class="task ${d.t[k]?'ok':''}"><input type="checkbox" ${d.t[k]?'checked':''} onchange="mark('${k}',this.checked)"><span>${TASKS[k][0]}<small>${taskMin(k)||10} phút, +${TASKS[k][2]} XP</small></span></label>`).join('')}
+  <p class="mut">Ngày bận chỉ cần nói lần 1 là giữ được chuỗi.</p></div>
+ <div class="card"><h2>Tuần này</h2><div class="bars">${wk.map((x,i)=>{const m=S.log[x]?.min||0;
+  return `<div class="${m?'':'no'} ${x===day()?'now':''}">${m||''}<i style="height:${Math.min(70,m/S.mins*70)}px"></i>${['T2','T3','T4','T5','T6','T7','CN'][i]}</div>`}).join('')}</div>
+  <label class="mut">Mục tiêu mỗi tuần <select onchange="S.goal=+this.value;save();drawHome()">${[3,4,5,6,7].map(n=>`<option value="${n}" ${n===goal?'selected':''}>${n} buổi</option>`).join('')}</select></label></div>
+ <div class="card"><h2>Bản đồ đến tháng 6</h2><div class="map">${cells}</div><p class="mut">Mỗi ô là 1 ngày. Học càng đủ, màu càng đậm.</p></div>
+ <div class="card"><h2>Hôm nay bạn nói tự tin mức nào?</h2>
+  <div class="conf">${[1,2,3,4,5].map(n=>`<button class="${d.conf===n?'on':''}" onclick="T().conf=${n};save();drawHome()">${n}</button>`).join('')}</div>
+  <input id="note" maxlength="200" placeholder="Một điều bạn làm tốt hơn hôm qua" value="${esc(d.note)}" oninput="T().note=this.value;save()">
+  ${notes.map(k=>`<div class="item"><div>${esc(S.log[k].note||'Không ghi chú')}<br><span class="mut">${k.split('-').reverse().join('/')}</span></div><b>${S.log[k].conf?esc(S.log[k].conf)+'/5':''}</b></div>`).join('')}</div>
+ <div class="card"><h2>Cấp ${lv}</h2><div class="bar"><i style="width:${xp%300/3}%"></i></div><p class="mut">Còn ${300-xp%300} XP để lên cấp ${lv+1}</p>
+  <div class="badges">${B.map(b=>`<div class="${b[2]?'':'lock'}"><i>${b[0]}</i>${b[1]}</div>`).join('')}</div></div>`;
+}
+
+/* Tự đánh dấu khi học */
+const go0=go,copyFix0=copyFix,copyTalk0=copyTalk,import0=importCards,add0=addOne,grade0=grade;
+go=function(t){go0(t);if(t==='home')drawHome()};
+copyFix=function(n){const ok=$('t1').value.trim()&&(n===1||$('t2').value.trim());copyFix0(n);if(ok)mark('s'+n)};
+copyTalk=function(){copyTalk0();mark('talk')};
+importCards=function(id){const n=S.cards.length;import0(id);if(S.cards.length>n)mark(id==='paste'?'save':'read')};
+addOne=function(){const n=S.cards.length;add0();if(S.cards.length>n)mark('read')};
+grade=function(id,ok){grade0(id,ok);if(!due().length)mark('rev')};
+finish=function(){if(on)stopRec();const d=T().done;go('home');toast(d?'Đã ghi lại buổi hôm nay.':'Nói lần 1 rồi bấm Copy để AI sửa thì mới tính buổi nhé.')};
+
+const ICON={speak:'🎙️',read:'📰',review:'🔁',grammar:'🧩',prog:'📊'};
+TABS.forEach(t=>t[1]=`<i>${ICON[t[0]]}</i>${t[1]}`);
+TABS.unshift(['home','<i>🏠</i>Hôm nay']);
+go('home');
+</script>
